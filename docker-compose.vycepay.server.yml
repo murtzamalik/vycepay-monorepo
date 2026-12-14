@@ -55,12 +55,20 @@ services:
       DIDIT_API_KEY: ${DIDIT_API_KEY:-}
       DIDIT_WORKFLOW_ID: ${DIDIT_WORKFLOW_ID:-d0ed06ce-14f2-4cd0-a7a1-0348b94291d6}
       DIDIT_BASE_URL: ${DIDIT_BASE_URL:-https://verification.didit.me}
+      # Biometric KYC (WeVipers) — soft-launch: required=false
+      WEVIPERS_BASE_URL: ${WEVIPERS_BASE_URL:-http://2.28.204.253:8080}
+      KYC_BIOMETRIC_REQUIRED: ${KYC_BIOMETRIC_REQUIRED:-false}
+      # KYC media (Didit Option A + legacy biometric). Persist on host.
+      VYCEPAY_MEDIA_TYPE: ${VYCEPAY_MEDIA_TYPE:-local}
+      VYCEPAY_MEDIA_LOCAL_PATH: ${VYCEPAY_MEDIA_LOCAL_PATH:-/var/lib/vycepay/kyc-media}
       # HikariCP (shared META-INF/application-hikari.yml). Keep small: 7 JVMs × pool.
       HIKARI_MAXIMUM_POOL_SIZE: ${HIKARI_MAXIMUM_POOL_SIZE:-5}
       HIKARI_MINIMUM_IDLE: ${HIKARI_MINIMUM_IDLE:-1}
     volumes:
       # Host: /opt/vycepay_firebase/<adminsdk>.json  →  same path inside container
       - /opt/vycepay_firebase:/opt/vycepay_firebase:ro
+      # KYC media store (Didit downloads + biometric). Create on host: mkdir -p /var/lib/vycepay/kyc-media
+      - ${VYCEPAY_MEDIA_LOCAL_PATH:-/var/lib/vycepay/kyc-media}:${VYCEPAY_MEDIA_LOCAL_PATH:-/var/lib/vycepay/kyc-media}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9090/actuator/health | grep -q '\"status\":\"UP\"'"]
       interval: 15s
