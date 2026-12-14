@@ -50,6 +50,11 @@ services:
       OTP_DEV_FIXED_CODE: ${OTP_DEV_FIXED_CODE:-}
       OTP_REVIEWER_FIXED_CODE: ${OTP_REVIEWER_FIXED_CODE:-}
       OTP_REVIEWER_MOBILES: ${OTP_REVIEWER_MOBILES:-}
+      # Didit KYC (kyc-service). Host .env alone is not enough — must be listed here.
+      DIDIT_ENABLED: ${DIDIT_ENABLED:-true}
+      DIDIT_API_KEY: ${DIDIT_API_KEY:-}
+      DIDIT_WORKFLOW_ID: ${DIDIT_WORKFLOW_ID:-d0ed06ce-14f2-4cd0-a7a1-0348b94291d6}
+      DIDIT_BASE_URL: ${DIDIT_BASE_URL:-https://verification.didit.me}
       # HikariCP (shared META-INF/application-hikari.yml). Keep small: 7 JVMs × pool.
       HIKARI_MAXIMUM_POOL_SIZE: ${HIKARI_MAXIMUM_POOL_SIZE:-5}
       HIKARI_MINIMUM_IDLE: ${HIKARI_MINIMUM_IDLE:-1}
