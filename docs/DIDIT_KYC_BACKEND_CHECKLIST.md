@@ -5,7 +5,9 @@
 **Didit workflow:** **Basic KYC** (Published) — `d0ed06ce-14f2-4cd0-a7a1-0348b94291d6`  
 **Do not** put `DIDIT_API_KEY` in the mobile app.
 
-Related full contract: [DIDIT_KYC_BACKEND_API.md](./DIDIT_KYC_BACKEND_API.md)
+Related:
+- Mobile confirmation contract: [DIDIT_KYC_MOBILE_API_CONTRACT.md](./DIDIT_KYC_MOBILE_API_CONTRACT.md)
+- Full backend contract: [DIDIT_KYC_BACKEND_API.md](./DIDIT_KYC_BACKEND_API.md)
 
 ---
 

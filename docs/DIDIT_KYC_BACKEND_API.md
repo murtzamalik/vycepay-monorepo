@@ -9,7 +9,8 @@
 **Didit workflow (Published — Basic KYC):**  
 `d0ed06ce-14f2-4cd0-a7a1-0348b94291d6`
 
-Shorter checklist: [DIDIT_KYC_BACKEND_CHECKLIST.md](./DIDIT_KYC_BACKEND_CHECKLIST.md)
+Shorter checklist: [DIDIT_KYC_BACKEND_CHECKLIST.md](./DIDIT_KYC_BACKEND_CHECKLIST.md)  
+**Mobile team confirm-this doc:** [DIDIT_KYC_MOBILE_API_CONTRACT.md](./DIDIT_KYC_MOBILE_API_CONTRACT.md)
 
 Callers: mobile Didit SDK flow + kyc-service controllers. User asked both MDs + local curl + push.
 
