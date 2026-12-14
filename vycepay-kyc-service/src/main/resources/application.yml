@@ -50,6 +50,14 @@ vycepay:
       required: ${KYC_BIOMETRIC_REQUIRED:false}
       session-ttl-hours: 24
       max-attempts: 5
+    didit:
+      enabled: ${DIDIT_ENABLED:true}
+      api-key: ${DIDIT_API_KEY:}
+      base-url: ${DIDIT_BASE_URL:https://verification.didit.me}
+      workflow-id: ${DIDIT_WORKFLOW_ID:d0ed06ce-14f2-4cd0-a7a1-0348b94291d6}
+      connect-timeout-ms: 5000
+      read-timeout-ms: 30000
+      media-read-timeout-ms: 60000
   media:
     type: ${VYCEPAY_MEDIA_TYPE:local}
     local-base-path: ${VYCEPAY_MEDIA_LOCAL_PATH:./data/kyc-media}

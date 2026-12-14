@@ -25,6 +25,7 @@ import com.vycepay.kyc.application.dto.KycProfileCommand;
 import com.vycepay.kyc.application.service.OnboardingCredentialsService;
 import com.vycepay.kyc.config.BiometricProperties;
 import com.vycepay.kyc.domain.model.biometric.KycBiometricSession;
+import com.vycepay.kyc.domain.model.didit.KycDiditSession;
 import com.vycepay.kyc.domain.model.Customer;
 import com.vycepay.kyc.domain.model.KycDisplayStatus;
 import com.vycepay.kyc.domain.model.KycVerification;
@@ -62,6 +63,7 @@ public class KycOnboardingFacade {
     private final CustomerActivityRecorder activityRecorder;
     private final KycBiometricFacade biometricFacade;
     private final BiometricProperties biometricProperties;
+    private final KycDiditFacade diditFacade;
 
     public KycOnboardingFacade(BankingProviderPort bankingProvider,
                                ChoiceBankResponseAssessor choiceAssessor,
@@ -71,7 +73,10 @@ public class KycOnboardingFacade {
                                @Autowired(required = false) SensitiveDataEncryptionPort encryptionPort,
                                CustomerActivityRecorder activityRecorder,
                                @Autowired(required = false) KycBiometricFacade biometricFacade,
-                               @Autowired(required = false) BiometricProperties biometricProperties) {
+                               @Autowired(required = false) BiometricProperties biometricProperties,
+                               @Autowired(required = false) KycDiditFacade diditFacade) {
+        // Callers: KycController.submit; adds Didit path (diditSessionId) alongside biometric.
+        // User: implement Didit after live key — Option A hydrate from Didit media.
         this.bankingProvider = bankingProvider;
         this.choiceAssessor = choiceAssessor;
         this.customerRepository = customerRepository;
@@ -81,6 +86,7 @@ public class KycOnboardingFacade {
         this.activityRecorder = activityRecorder;
         this.biometricFacade = biometricFacade;
         this.biometricProperties = biometricProperties;
+        this.diditFacade = diditFacade;
     }
 
     /**
@@ -97,7 +103,7 @@ public class KycOnboardingFacade {
     @Transactional
     public KycSubmitOutcome submitOnboarding(Long customerId, String userId, Map<String, Object> params,
                                    KycProfileCommand profile, String username, String pin,
-                                   String biometricSessionId) {
+                                   String biometricSessionId, String diditSessionId) {
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new BusinessException("CUSTOMER_NOT_FOUND", "Customer not found", HttpStatus.NOT_FOUND));
         if (CUSTOMER_STATUS_DEACTIVATED.equals(customer.getStatus())) {
@@ -106,18 +112,29 @@ public class KycOnboardingFacade {
         }
 
         KycBiometricSession bioSession = null;
-        boolean biometricRequired = biometricProperties != null && biometricProperties.isRequired();
-        if (biometricRequired) {
-            if (biometricFacade == null) {
-                throw new BusinessException("SERVICE_UNAVAILABLE", "Biometric service unavailable", HttpStatus.SERVICE_UNAVAILABLE);
+        KycDiditSession diditSession = null;
+        String resolvedDiditId = resolveDiditSessionId(customerId, diditSessionId, biometricSessionId);
+        if (resolvedDiditId != null) {
+            if (diditFacade == null) {
+                throw new BusinessException("SERVICE_UNAVAILABLE", "Didit service unavailable", HttpStatus.SERVICE_UNAVAILABLE);
             }
-            bioSession = biometricFacade.requireReadyForSubmit(customerId, biometricSessionId);
-            LoggingMdc.put(LoggingMdcKeys.BIOMETRIC_SESSION_ID, bioSession.getPublicId());
-            hydratePhotosFromSession(params, bioSession);
-        } else if (biometricSessionId != null && !biometricSessionId.isBlank() && biometricFacade != null) {
-            bioSession = biometricFacade.requireReadyForSubmit(customerId, biometricSessionId);
-            LoggingMdc.put(LoggingMdcKeys.BIOMETRIC_SESSION_ID, bioSession.getPublicId());
-            hydratePhotosFromSession(params, bioSession);
+            diditSession = diditFacade.requireApprovedForSubmit(customerId, resolvedDiditId);
+            LoggingMdc.put(LoggingMdcKeys.BIOMETRIC_SESSION_ID, diditSession.getDiditSessionId());
+            hydratePhotosFromDiditSession(params, diditSession);
+        } else {
+            boolean biometricRequired = biometricProperties != null && biometricProperties.isRequired();
+            if (biometricRequired) {
+                if (biometricFacade == null) {
+                    throw new BusinessException("SERVICE_UNAVAILABLE", "Biometric service unavailable", HttpStatus.SERVICE_UNAVAILABLE);
+                }
+                bioSession = biometricFacade.requireReadyForSubmit(customerId, biometricSessionId);
+                LoggingMdc.put(LoggingMdcKeys.BIOMETRIC_SESSION_ID, bioSession.getPublicId());
+                hydratePhotosFromSession(params, bioSession);
+            } else if (biometricSessionId != null && !biometricSessionId.isBlank() && biometricFacade != null) {
+                bioSession = biometricFacade.requireReadyForSubmit(customerId, biometricSessionId);
+                LoggingMdc.put(LoggingMdcKeys.BIOMETRIC_SESSION_ID, bioSession.getPublicId());
+                hydratePhotosFromSession(params, bioSession);
+            }
         }
 
         boolean allowOverwrite = isRejectedKycRetryEligible(customerId);
@@ -154,17 +171,40 @@ public class KycOnboardingFacade {
             kyc.setIdBackUrl(bioSession.getIdBackUrl());
             kyc.setIdPortraitUrl(bioSession.getIdPortraitUrl());
             kyc.setSelfieUrl(bioSession.getSelfieUrl());
+        } else if (diditSession != null) {
+            kyc.setIdFrontUrl(diditSession.getIdFrontUrl());
+            kyc.setIdBackUrl(diditSession.getIdBackUrl());
+            kyc.setIdPortraitUrl(diditSession.getIdPortraitUrl());
+            kyc.setSelfieUrl(diditSession.getSelfieUrl());
         }
         kycRepository.save(kyc);
         if (bioSession != null && biometricFacade != null) {
             biometricFacade.markSubmitted(bioSession, kyc.getId());
         }
+        if (diditSession != null && diditFacade != null) {
+            diditFacade.markSubmitted(diditSession, kyc.getId());
+        }
         String activityType = allowOverwrite ? "KYC_RESUBMITTED" : "KYC_SUBMITTED";
         activityRecorder.record(customerId, activityType, "KYC", onboardingRequestId);
-        log.info("Onboarding submitted: customerId={} onboardingRequestId={} resubmit={} biometricSession={}",
+        log.info("Onboarding submitted: customerId={} onboardingRequestId={} resubmit={} biometricSession={} diditSession={}",
                 customerId, onboardingRequestId, allowOverwrite,
-                bioSession != null ? bioSession.getPublicId() : null);
+                bioSession != null ? bioSession.getPublicId() : null,
+                diditSession != null ? diditSession.getDiditSessionId() : null);
         return new KycSubmitOutcome(onboardingRequestId, response.getMsg());
+    }
+
+    /**
+     * Prefers explicit diditSessionId; else treats biometricSessionId as Didit id when a local Didit row exists.
+     */
+    private String resolveDiditSessionId(Long customerId, String diditSessionId, String biometricSessionId) {
+        if (diditSessionId != null && !diditSessionId.isBlank()) {
+            return diditSessionId.trim();
+        }
+        if (biometricSessionId != null && !biometricSessionId.isBlank() && diditFacade != null
+                && diditFacade.findOwnedOrNull(customerId, biometricSessionId) != null) {
+            return biometricSessionId.trim();
+        }
+        return null;
     }
 
     /**
@@ -179,6 +219,21 @@ public class KycOnboardingFacade {
         }
         if (isBlankParam(params.get("backSidePhoto")) && session.getIdBackUrl() != null) {
             params.put("backSidePhoto", biometricFacade.loadMediaAsBase64(session.getIdBackUrl()));
+        }
+    }
+
+    /**
+     * Fills missing Choice photos from Didit-downloaded media stored on VycePay (Option A).
+     */
+    private void hydratePhotosFromDiditSession(Map<String, Object> params, KycDiditSession session) {
+        if (isBlankParam(params.get("frontSidePhoto")) && session.getIdFrontUrl() != null) {
+            params.put("frontSidePhoto", diditFacade.loadMediaAsBase64(session.getIdFrontUrl()));
+        }
+        if (isBlankParam(params.get("selfiePhoto")) && session.getSelfieUrl() != null) {
+            params.put("selfiePhoto", diditFacade.loadMediaAsBase64(session.getSelfieUrl()));
+        }
+        if (isBlankParam(params.get("backSidePhoto")) && session.getIdBackUrl() != null) {
+            params.put("backSidePhoto", diditFacade.loadMediaAsBase64(session.getIdBackUrl()));
         }
     }
 

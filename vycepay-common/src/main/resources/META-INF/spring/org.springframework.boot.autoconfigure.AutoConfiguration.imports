@@ -1,3 +1,4 @@
 com.vycepay.common.config.VyceErrorAutoConfiguration
 com.vycepay.common.media.MediaStorageAutoConfiguration
 com.vycepay.common.kyc.WeVipersClientConfig
+com.vycepay.common.kyc.DiditClientConfig

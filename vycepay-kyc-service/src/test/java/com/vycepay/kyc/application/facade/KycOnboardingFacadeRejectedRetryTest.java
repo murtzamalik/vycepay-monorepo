@@ -60,9 +60,10 @@ class KycOnboardingFacadeRejectedRetryTest {
     @BeforeEach
     void setUp() {
         ChoiceBankResponseAssessor choiceAssessor = new ChoiceBankResponseAssessor(errorCatalog);
+        // Extra null = KycDiditFacade (Didit path unused in these tests).
         facade = new KycOnboardingFacade(
                 bankingProvider, choiceAssessor, customerRepository, kycRepository,
-                onboardingCredentialsService, null, activityRecorder, null, null);
+                onboardingCredentialsService, null, activityRecorder, null, null, null);
     }
 
     @Test
@@ -81,7 +82,7 @@ class KycOnboardingFacadeRejectedRetryTest {
         when(kycRepository.save(any(KycVerification.class))).thenAnswer(inv -> inv.getArgument(0));
 
         KycSubmitOutcome outcome = facade.submitOnboarding(
-                10L, "ext-1", Map.of("mobile", "711666173"), null, "mohadz", "1234", null);
+                10L, "ext-1", Map.of("mobile", "711666173"), null, "mohadz", "1234", null, null);
 
         assertEquals("ONB-NEW-1", outcome.onboardingRequestId());
         assertEquals("ACTIVE", customer.getStatus());
@@ -108,7 +109,7 @@ class KycOnboardingFacadeRejectedRetryTest {
         when(bankingProvider.post(anyString(), anyMap())).thenReturn(successResponse("ONB-2"));
         when(kycRepository.save(any(KycVerification.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        facade.submitOnboarding(11L, "ext-2", Map.of(), null, "user2", "1111", null);
+        facade.submitOnboarding(11L, "ext-2", Map.of(), null, "user2", "1111", null, null);
 
         verify(onboardingCredentialsService).ensureCredentialsForSubmit(customer, "user2", "1111", false);
         verify(activityRecorder).record(11L, "KYC_SUBMITTED", "KYC", "ONB-2");
@@ -126,7 +127,7 @@ class KycOnboardingFacadeRejectedRetryTest {
         when(bankingProvider.post(anyString(), anyMap())).thenReturn(successResponse("ONB-3"));
         when(kycRepository.save(any(KycVerification.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        facade.submitOnboarding(12L, "ext-3", Map.of(), null, "user3", "2222", null);
+        facade.submitOnboarding(12L, "ext-3", Map.of(), null, "user3", "2222", null, null);
 
         verify(onboardingCredentialsService).ensureCredentialsForSubmit(customer, "user3", "2222", false);
         verify(kycRepository, never()).findByCustomerIdOrderByCreatedAtDesc(anyLong());
@@ -140,7 +141,7 @@ class KycOnboardingFacadeRejectedRetryTest {
         when(customerRepository.findById(13L)).thenReturn(Optional.of(customer));
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> facade.submitOnboarding(13L, "ext-4", Map.of(), null, "u", "1234", null));
+                () -> facade.submitOnboarding(13L, "ext-4", Map.of(), null, "u", "1234", null, null));
 
         assertEquals("CUSTOMER_DEACTIVATED", ex.getCode());
         verify(onboardingCredentialsService, never())

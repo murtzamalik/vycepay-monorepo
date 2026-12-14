@@ -115,10 +115,12 @@ public class KycController {
                 request.getAddress(),
                 request.getKraPin(),
                 request.getEmail());
+        // Passes diditSessionId for Didit KYC path (mobile MD); biometricSessionId remains legacy.
         KycSubmitOutcome outcome = kycFacade.submitOnboarding(
                 customer.getId(), externalId, params, profile,
                 request.getUsername(), request.getPin(),
-                request.getBiometricSessionId());
+                request.getBiometricSessionId(),
+                request.getDiditSessionId());
         return ResponseEntity.ok(new KycStatusResponse("1", outcome.onboardingRequestId(), null,
                 ChoiceCustomerMessage.prefer(outcome.choiceMsg(), null)));
     }

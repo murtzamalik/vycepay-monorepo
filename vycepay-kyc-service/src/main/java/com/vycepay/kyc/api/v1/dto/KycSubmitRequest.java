@@ -38,8 +38,10 @@ public class KycSubmitRequest {
     private String username;
     @Schema(description = "App login 4-digit PIN (required). Never sent to Choice Bank.", requiredMode = Schema.RequiredMode.REQUIRED)
     private String pin;
-    @Schema(description = "Biometric session UUID from /kyc/biometric/sessions")
+    @Schema(description = "Biometric session UUID from /kyc/biometric/sessions (legacy). Mobile may mirror diditSessionId here.")
     private String biometricSessionId;
+    @Schema(description = "Didit session id from /kyc/didit/session — primary Didit correlation id")
+    private String diditSessionId;
     @Schema(description = "Base64 front side of ID")
     private String frontSidePhoto;
     @Schema(description = "Base64 back side of ID")
@@ -184,6 +186,14 @@ public class KycSubmitRequest {
 
     public void setBiometricSessionId(String biometricSessionId) {
         this.biometricSessionId = biometricSessionId;
+    }
+
+    public String getDiditSessionId() {
+        return diditSessionId;
+    }
+
+    public void setDiditSessionId(String diditSessionId) {
+        this.diditSessionId = diditSessionId;
     }
 
     public String getFrontSidePhoto() {
